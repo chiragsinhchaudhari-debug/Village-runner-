@@ -1,0 +1,205 @@
+ 
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Village Runner</title>
+<style>
+body{margin:0;overflow:hidden;font-family:Arial;background:#222;}
+canvas{display:block;}
+#menu{
+position:absolute;
+top:0;left:0;
+width:100%;height:100%;
+background:#222;
+color:white;
+display:flex;
+flex-direction:column;
+justify-content:center;
+align-items:center;
+}
+button{
+padding:12px 20px;
+font-size:18px;
+border:none;
+border-radius:10px;
+margin-top:10px;
+}
+</style>
+</head>
+<body>
+
+<div id="menu">
+<h1>Village Runner</h1>
+<button onclick="startGame()">START</button>
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+canvas.width=window.innerWidth;
+canvas.height=420;
+
+let running=false;
+let gravity=0.6;
+let speed=5;
+let score=0;
+let lives=3;
+let highScore=localStorage.getItem("highScore") || 0;
+let flash=0;
+
+let boy={x:80,y:300,w:40,h:60,dy:0,jumping:false};
+let obstacles=[];
+
+// simple sound using oscillator
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playJumpSound(){
+let osc = audioCtx.createOscillator();
+osc.type="square";
+osc.frequency.setValueAtTime(500,audioCtx.currentTime);
+osc.connect(audioCtx.destination);
+osc.start();
+osc.stop(audioCtx.currentTime+0.1);
+}
+
+function playHitSound(){
+let osc = audioCtx.createOscillator();
+osc.type="sawtooth";
+osc.frequency.setValueAtTime(150,audioCtx.currentTime);
+osc.connect(audioCtx.destination);
+osc.start();
+osc.stop(audioCtx.currentTime+0.2);
+}
+
+function startGame(){
+document.getElementById("menu").style.display="none";
+audioCtx.resume();
+running=true;
+update();
+}
+
+function spawnObstacle(){
+obstacles.push({x:canvas.width,y:310,w:60,h:50});
+}
+
+function drawBackground(){
+ctx.fillStyle="#87CEEB";
+ctx.fillRect(0,0,canvas.width,420);
+ctx.fillStyle="#55aa33";
+ctx.fillRect(0,360,canvas.width,60);
+}
+
+function drawBoy(){
+ctx.fillStyle="blue";
+ctx.fillRect(boy.x,boy.y,boy.w,boy.h);
+}
+
+function drawBuffalo(x,y){
+ctx.fillStyle="#3b2f2f";
+ctx.fillRect(x,y,60,35);
+ctx.fillRect(x+45,y-15,20,20);
+}
+
+function drawHearts(){
+for(let i=0;i<lives;i++){
+ctx.font="24px Arial";
+ctx.fillText("❤️",15+i*28,40);
+}
+}
+
+function update(){
+if(!running) return;
+
+drawBackground();
+
+// gravity
+boy.dy+=gravity;
+boy.y+=boy.dy;
+if(boy.y>300){
+boy.y=300;
+boy.dy=0;
+boy.jumping=false;
+}
+
+// obstacles
+for(let i=obstacles.length-1;i>=0;i--){
+let o=obstacles[i];
+o.x-=speed;
+drawBuffalo(o.x,o.y);
+
+if(
+boy.x < o.x+o.w &&
+boy.x+boy.w > o.x &&
+boy.y < o.y+o.h &&
+boy.y+boy.h > o.y
+){
+lives--;
+flash=10;
+playHitSound();
+if(navigator.vibrate) navigator.vibrate(200);
+obstacles.splice(i,1);
+}
+
+if(o.x+o.w<0){
+obstacles.splice(i,1);
+score++;
+}
+}
+
+// flash effect
+if(flash>0){
+ctx.fillStyle="rgba(255,0,0,0.3)";
+ctx.fillRect(0,0,canvas.width,420);
+flash--;
+}
+
+// UI
+drawBoy();
+drawHearts();
+
+ctx.fillStyle="black";
+ctx.fillText("Score: "+score,canvas.width-120,25);
+ctx.fillText("High: "+highScore,canvas.width-120,50);
+
+if(score>highScore){
+localStorage.setItem("highScore",score);
+highScore=score;
+}
+
+if(lives<=0){
+running=false;
+document.getElementById("menu").style.display="flex";
+document.getElementById("menu").innerHTML=
+"<h1>Game Over</h1><p>Score: "+score+"</p><button onclick='restart()'>RESTART</button>";
+}
+
+requestAnimationFrame(update);
+}
+
+function restart(){
+score=0;
+lives=3;
+obstacles=[];
+document.getElementById("menu").innerHTML=
+"<h1>Village Runner</h1><button onclick='startGame()'>START</button>";
+document.getElementById("menu").style.display="flex";
+}
+
+function jump(){
+if(!boy.jumping && running){
+boy.dy=-12;
+boy.jumping=true;
+playJumpSound();
+}
+}
+
+document.addEventListener("touchstart", jump);
+document.addEventListener("mousedown", jump);
+
+setInterval(spawnObstacle,2000);
+</script>
+</body>
+</html>
